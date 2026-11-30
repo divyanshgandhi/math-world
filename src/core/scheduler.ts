@@ -241,7 +241,7 @@ export function buildPracticeDeck(
   };
 
   // Optional single-table focus (e.g. "Practice the 7s" from Resting Bay!)
-  if (focusTable !== undefined && focusTable >= 1 && focusTable <= 10) {
+  if (focusTable !== undefined && focusTable >= 1 && focusTable <= 20) {
     const tableFacts = Array.from({ length: 10 }, (_, idx) => {
       const n = idx + 1;
       const k = factKey(focusTable, n);

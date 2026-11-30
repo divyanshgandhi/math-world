@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Lightbulb, Play, UserPlus, X, Zap } from "lucide-react";
+import { Lightbulb, Maximize2, Minimize2, Play, UserPlus, X, Zap } from "lucide-react";
 import {
   factKey,
   levelMeta,
@@ -18,6 +18,7 @@ import { AvatarIcon } from "@/design/Avatar";
 import { MasteryKeyLegend, MasteryMark, NovaLine, Pips, RocketGlyph } from "@/design/Brand";
 import { PLANETS, planetOfLevel, TRICK_DEMO_FACT } from "@/design/planets";
 import type { MasteryVisualKey } from "@/design/tokens";
+import { StarMapModal, worldInfo } from "./StarMapModal";
 
 export interface PlayerSummary {
   id: string;
@@ -95,6 +96,8 @@ export function ProgressBayStage({
 }: ProgressBayStageProps) {
   const [openTable, setOpenTable] = useState<number | null>(null);
   const [pickedN, setPickedN] = useState<number | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [allTables, setAllTables] = useState(false);
   const tableDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -109,7 +112,9 @@ export function ProgressBayStage({
   const nextPlanet = state.level < PLANETS.length - 1 ? PLANETS[state.level + 1] : null;
   const masteredCount = Object.values(state.facts).filter((f) => masteryBand(f) === "mastered").length;
 
-  const tables = Array.from({ length: 10 }, (_, idx) => {
+  const world = worldInfo(state.level, state);
+
+  const tables = Array.from({ length: 20 }, (_, idx) => {
     const t = idx + 1;
     const cells = Array.from({ length: 10 }, (__, j) => {
       const n = j + 1;
@@ -119,7 +124,8 @@ export function ProgressBayStage({
       return { n, key: k, band, mark: BAND_TO_MARK[band], stat };
     });
     const mastered = cells.filter((c) => c.band === "mastered").length;
-    return { table: t, cells, mastered };
+    const seen = cells.filter((c) => c.band !== "unseen").length;
+    return { table: t, cells, mastered, seen };
   });
 
   const activeTable = openTable !== null ? tables.find((t) => t.table === openTable) ?? null : null;
@@ -136,15 +142,15 @@ export function ProgressBayStage({
         }}
       />
 
-      <div className="relative z-10 mx-auto flex w-full max-w-[1200px] flex-1 flex-col justify-between gap-5 px-5 py-5 sm:px-10 lg:py-6">
-        {/* 1. HERO + COMPACT 7-PLANET 2D STAR MAP PROGRESSION */}
-        <section className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[minmax(0,470px)_1fr] lg:gap-10">
-          <div className="flex flex-col gap-3.5">
+      <div className="mw-baywrap relative z-10 mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6 px-4 py-5 sm:px-10 lg:py-7">
+        {/* 1. HERO · STAR MAP · THIS WORLD (one row on wide screens) */}
+        <section className="mw-bay-top grid grid-cols-1 items-stretch gap-5 lg:grid-cols-[minmax(0,420px)_1fr] lg:gap-7 xl:grid-cols-[minmax(0,460px)_1fr_280px]">
+          <div className="flex flex-col justify-center gap-3.5">
             <div>
-              <h1 className="m-0 type-display text-[36px] text-approach sm:text-[48px]">
+              <h1 className="m-0 type-display text-[36px] text-approach sm:text-[52px]">
                 {state.calibrating ? "Finding your orbit" : currentPlanet.name}
               </h1>
-              <p className="mt-1.5 mb-0 text-[16px] leading-snug text-ink-2 sm:text-[17px]">
+              <p className="mt-1.5 mb-0 text-[15px] leading-snug text-ink-2 sm:text-[17px]">
                 {state.calibrating ? (
                   <>
                     <strong className="font-medium text-approach">{state.totalSolved} solved</strong> so far. Launch to finish placement and chart your starting world.
@@ -153,32 +159,40 @@ export function ProgressBayStage({
                   <>
                     <strong className="font-medium text-approach">{currentMeta.shortName}</strong> ·{" "}
                     <span className="type-number text-gold">{state.totalSolved}</span> solved ·{" "}
-                    <span className="type-number text-gold">{masteredCount}</span> mastered.
-                    {nextPlanet ? ` Next world: ${nextPlanet.name}.` : " Furthest orbit reached."}
+                    <span className="type-number text-gold">{masteredCount}</span> mastered
                   </>
                 )}
               </p>
             </div>
 
-            {/* Primary Mission Launch + Folded Weak-Spot Flashcards */}
-            <div className="flex flex-wrap items-center gap-2.5">
+            {/* The two actions always share one row */}
+            <div className="mw-bay-actions grid grid-cols-[1.35fr_1fr] items-center gap-2.5 sm:flex sm:flex-nowrap">
               <button
                 type="button"
                 onClick={onContinueMission}
-                className="mw-btn mw-primary h-13 pl-6 pr-2 text-[14px]"
+                className="mw-btn mw-primary h-13 min-w-0 justify-between pl-5 pr-2 text-[13px] sm:pl-6 sm:text-[14px]"
               >
-                <span>{state.totalSolved === 0 ? "Launch mission" : "Continue mission"}</span>
-                <RocketGlyph size={34} />
+                <span className="whitespace-nowrap">
+                  <span className="sm:hidden">{state.totalSolved === 0 ? "Launch" : "Continue"}</span>
+                  <span className="hidden sm:inline">{state.totalSolved === 0 ? "Launch mission" : "Continue mission"}</span>
+                </span>
+                <RocketGlyph size={32} />
               </button>
-
               <button
                 type="button"
                 onClick={() => onStartPractice()}
-                className="mw-btn mw-secondary border-gold/55 h-12 px-4 text-[14px] text-gold"
+                className="mw-btn mw-secondary border-gold/55 h-13 min-w-0 px-3 text-[13px] text-gold sm:px-4 sm:text-[14px]"
               >
-                <Zap className="h-4 w-4 text-gold" />
-                <span>
-                  {weakSpotCount > 0 ? `Practice 5 weak spots (${weakSpotCount})` : "Practice 5 flashcards"}
+                <Zap className="h-4 w-4 shrink-0 text-gold" />
+                <span className="whitespace-nowrap">
+                  {weakSpotCount > 0 ? (
+                    <>
+                      <span className="sm:hidden">Practise ({weakSpotCount})</span>
+                      <span className="hidden sm:inline">Practise ({weakSpotCount})</span>
+                    </>
+                  ) : (
+                    "Practise 5"
+                  )}
                 </span>
               </button>
             </div>
@@ -188,28 +202,108 @@ export function ProgressBayStage({
             </NovaLine>
           </div>
 
-          {/* Right: Compact 2D 7-Planet Star Map Progression */}
-          <div className="mw-sheet flex flex-col gap-2 px-4 py-4 sm:px-6 sm:py-5">
-            <div className="flex items-center justify-between">
+          {/* Star map card: tap to open the full map */}
+          <button
+            type="button"
+            onClick={() => setMapOpen(true)}
+            aria-label="Open the star map"
+            className="mw-sheet mw-bay-map group relative flex flex-col gap-1 px-4 py-4 text-left transition hover:border-gold/50 sm:px-6 sm:py-5"
+          >
+            <div className="flex items-center justify-between gap-3">
               <span className="type-label text-ink-2">Star map</span>
-              <span className="text-[13px] text-ink-3">
-                {state.calibrating ? "Calibrating orbit" : `${currentPlanet.name} · ${currentMeta.shortName}`}
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line-2 px-3 text-[12px] text-approach transition group-hover:border-gold group-hover:text-gold">
+                <Maximize2 className="h-3.5 w-3.5" /> Open map
               </span>
             </div>
             <StarMapTrack currentLevel={state.level} calibrating={state.calibrating} cadetColor={player.color} />
+            <span className="text-[12px] text-ink-3">
+              {state.calibrating
+                ? "Calibrating your orbit"
+                : `${state.level} ${state.level === 1 ? "world" : "worlds"} cleared${nextPlanet ? ` · ${nextPlanet.name} next` : " · furthest orbit"}`}
+            </span>
+          </button>
+
+          {/* This world: wide screens get a panel, smaller ones three small facts */}
+          <div className="mw-sheet mw-bay-world hidden flex-col gap-3 p-5 xl:flex">
+            <span className="type-label text-ink-2">This world</span>
+            <div className="text-[15px] text-approach">
+              {currentMeta.description}
+              {world.example && (
+                <>
+                  , like <span className="type-number text-gold">{world.example.a} × {world.example.b}</span>
+                </>
+              )}
+            </div>
+            <div className="flex items-center justify-between text-[13px] text-ink-2">
+              <span>Facts mastered</span>
+              <span className="type-number text-approach">
+                {world.mastered} of {world.total}
+              </span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-line-1">
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${world.total ? Math.max(2, Math.round((world.mastered / world.total) * 100)) : 0}%`,
+                  background: "linear-gradient(90deg, #8fb4ec, #ffc857)",
+                }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[13px] text-ink-2">
+              <span>Solved</span>
+              <span className="type-number text-approach">{state.totalSolved}</span>
+            </div>
+            {world.trick && (
+              <div className="flex items-center justify-between gap-3 text-[13px] text-ink-2">
+                <span>Trick here</span>
+                <span className="text-right text-approach">{world.trick.name}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-between text-[13px] text-ink-2">
+              <span>Next world</span>
+              <span className="text-approach">{nextPlanet ? nextPlanet.name : "None, you made it"}</span>
+            </div>
+          </div>
+          <div className="mw-bay-facts grid grid-cols-3 gap-2.5 lg:col-span-2 xl:hidden">
+            <div className="mw-sheet px-3 py-3 sm:px-4">
+              <div className="type-label text-ink-3">Mastered</div>
+              <div className="mt-1 text-[18px] text-approach">
+                <span className="type-number">{world.mastered}</span>
+                <span className="text-[13px] text-ink-3"> of {world.total}</span>
+              </div>
+            </div>
+            <div className="mw-sheet px-3 py-3 sm:px-4">
+              <div className="type-label text-ink-3">Trick</div>
+              <div className="mt-1.5 truncate text-[14px] text-approach">{world.trick?.name ?? "Anchors"}</div>
+            </div>
+            <div className="mw-sheet px-3 py-3 sm:px-4">
+              <div className="type-label text-ink-3">Next world</div>
+              <div className="mt-1.5 truncate text-[14px] text-approach">{nextPlanet ? nextPlanet.name : "None"}</div>
+            </div>
           </div>
         </section>
 
-        {/* 2. YOUR TIMES TABLES (×1..×10) — OPENS CLEAN FOCUSED SHEET ON TAP */}
+        {/* 2. YOUR TIMES TABLES: ×1–×10, or ×1–×20 (always on wide screens) */}
         <section aria-labelledby="bay-tables-heading">
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
             <h2 id="bay-tables-heading" className="m-0 type-label text-ink-2">
               Your times tables
             </h2>
-            <MasteryKeyLegend />
+            <button
+              type="button"
+              onClick={() => setAllTables((v) => !v)}
+              aria-expanded={allTables}
+              className={`mw-btn h-8 px-3 text-[12px] xl:hidden ${allTables ? "border-gold text-gold" : "mw-secondary"}`}
+            >
+              {allTables ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              <span>{allTables ? "Show ×1–×10" : "All 20"}</span>
+            </button>
+            <div className="ml-auto hidden sm:block">
+              <MasteryKeyLegend />
+            </div>
           </div>
 
-          <div className="grid grid-cols-5 gap-2 lg:grid-cols-10">
+          <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
             {tables.map((t) => (
               <button
                 key={t.table}
@@ -218,16 +312,19 @@ export function ProgressBayStage({
                   setPickedN(null);
                   setOpenTable(t.table);
                 }}
-                className="mw-tile flex flex-col items-center gap-2 px-1 py-2.5"
+                className={`mw-tile flex-col items-center gap-2 px-1 py-2.5 ${t.table > 10 ? (allTables ? "flex" : "hidden xl:flex") : "flex"} ${
+                  t.seen === 0 && t.table > 10 ? "border-dashed opacity-80" : ""
+                }`}
               >
-                <span className="type-number text-[18px] font-medium text-approach">×{t.table}</span>
-                <Pips marks={t.cells.map((c) => c.mark)} size={7.5} />
+                <span className="type-number text-[17px] font-medium text-approach sm:text-[18px]">×{t.table}</span>
+                <Pips marks={t.cells.map((c) => c.mark)} size={7} />
               </button>
             ))}
           </div>
+          <p className="mt-2 mb-0 text-[12px] text-ink-3">Tap a table to see its facts or practise it.</p>
         </section>
 
-        {/* 3. FIVE TAPPABLE, WATCHABLE TRICK TILES (ZERO PERCENTAGES OR TELEMETRY JARGON!) */}
+        {/* 3. TRICKS: a swipe row on phones, a grid on wider screens */}
         <section aria-labelledby="bay-tricks-heading">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <h2 id="bay-tricks-heading" className="m-0 type-label text-ink-2">
@@ -255,7 +352,7 @@ export function ProgressBayStage({
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mw-bay-tricks -mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-5">
             {SUPERPOWERS.map((sp) => {
               const st = state.strategies[sp.id];
               const band = strategyBand(st?.m ?? 0.25, st?.seen ?? 0);
@@ -265,7 +362,7 @@ export function ProgressBayStage({
                   key={sp.id}
                   type="button"
                   onClick={() => onOpenLessonForFact(demo)}
-                  className="mw-tile group flex flex-col justify-between gap-2.5 p-3.5 text-left"
+                  className="mw-tile group flex min-w-[200px] shrink-0 snap-start flex-col justify-between gap-2.5 p-3.5 text-left sm:min-w-0"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[12px] text-ink-2">
@@ -323,6 +420,14 @@ export function ProgressBayStage({
           </div>
         </footer>
       </div>
+
+      <StarMapModal
+        open={mapOpen}
+        state={state}
+        onClose={() => setMapOpen(false)}
+        onContinueMission={onContinueMission}
+        onWatchTrick={onOpenLessonForFact}
+      />
 
       {/* CLEAN FOCUSED SINGLE-TABLE DIALOG (keeps the Resting Bay strictly non-scrollable!) */}
       <dialog

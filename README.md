@@ -1,7 +1,6 @@
 <p align="center">
-  <img src="docs/media/battle.jpg" alt="A battle: a fleet of 8 rows of 4 ships, the rocket firing, the charge on its nose counting down from 32." width="100%">
+  <img src="docs/media/banner.jpg" alt="Math World. Answer with your shots. Clear the planets, one times table at a time." width="100%">
 </p>
-<p align="center"><sub>Eight rows of four. Type 32, press Fire, and the charge counts down one shot per ship.</sub></p>
 
 # Math World
 
@@ -11,16 +10,22 @@ A space game that teaches times tables to children aged 6 to 12. An alien fleet 
 
 A wrong answer is never a dead end. The first miss gets a spoken hint that says exactly how far off the shot was ("Too small! You need 6 more."). The second offers four choices. The third opens **Show me how**, a short spoken lesson that walks a named trick over the very fleet on screen and lets the child type each step.
 
+<p align="center">
+  <img src="docs/media/battle.jpg" alt="A battle: a fleet of 8 rows of 4 ships, the rocket firing, the charge on its nose counting down from 32." width="100%">
+</p>
+<p align="center"><sub>Eight rows of four. Type 32, press Fire, and the charge counts down one shot per ship.</sub></p>
+
 <table>
   <tr>
     <td width="50%"><img src="docs/media/lesson.jpg" alt="Show me how: 6 times 7 split as 5 rows of 7 plus 1 more row, the child typing 5 times 7 on a keypad, with captions."><br><sub>Show me how splits 6 × 7 into 5 rows and 1 more, spoken step by step, with captions that follow the voice.</sub></td>
-    <td width="50%"><img src="docs/media/bay.jpg" alt="The Resting Bay: Continue mission, a star map of seven planets, the ten times tables and five tricks to watch again."><br><sub>The Resting Bay: the next mission, the star map, every times table and every trick to watch again.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/media/signup.jpg" alt="Sign-up: a first name, six rocket colours and eight optional avatars, then Begin."><br><sub>Sign-up is one screen: a first name, a rocket colour, and an avatar if you like.</sub></td>
-    <td width="50%"><img src="docs/media/phones.jpg" alt="Three phone screens: a battle with the keypad and Fire bar, a Show me how lesson, and the Resting Bay."><br><sub>On a phone: the battle, a lesson and the Resting Bay, each fitted to the screen.</sub></td>
+    <td width="50%"><img src="docs/media/bay.jpg" alt="The Resting Bay: the current world, the two actions side by side, the star map, a This world panel, times tables 1 to 20 and five tricks."><br><sub>The Resting Bay: the next mission, the star map, this world's progress, times tables to 20 and every trick to watch again.</sub></td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="docs/media/phones.jpg" alt="Three phone screens: a battle with the keypad and Fire bar, a Show me how lesson, and the Resting Bay." width="100%">
+</p>
+<p align="center"><sub>On a phone: the battle, a lesson and the Resting Bay, each fitted to the screen.</sub></p>
 
 ## What was asked, and where to find it
 
@@ -34,7 +39,7 @@ A wrong answer is never a dead end. The first miss gets a spoken hint that says 
 1. Sign up with a first name. A three-step briefing shows how a fleet becomes a times table.
 2. Miss on purpose. The first miss speaks a hint with the exact gap. The second gives four choices. The third opens Show me how.
 3. Tap **Show me how** at any time for the trick behind the question on screen.
-4. Open **Progress** for the Resting Bay: the star map, every times table, and the tricks to watch again.
+4. Open **Progress** for the Resting Bay. Tap the star map to fly between worlds, and tap any times table (up to ×20) to practise it.
 5. Open `/admin` for each child's level, accuracy and lessons (it needs `ADMIN_TOKEN`).
 
 ## How it teaches

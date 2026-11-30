@@ -32,3 +32,13 @@ describe("avatars", () => {
     expect(isAvatarId(null)).toBe(false);
   });
 });
+
+import { buildPracticeDeck, foldEvents } from "@/core";
+
+describe("table practice up to ×20", () => {
+  it("builds a 5-card deck for the 13s, every card from the 13 times table", () => {
+    const deck = buildPracticeDeck(foldEvents([]), 5, 7, 13);
+    expect(deck).toHaveLength(5);
+    for (const c of deck) expect(c.a === 13 || c.b === 13).toBe(true);
+  });
+});
