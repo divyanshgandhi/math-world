@@ -42,7 +42,7 @@ interface BakedManifest {
 /** Decoded audio is big (about 1 MB a line on a phone), so only this many lines are kept; the oldest go first. */
 const MAX_PREPARED = 40;
 /** No first sound from the live voice within this long means captions only, at reading speed. */
-export const FIRST_SOUND_TIMEOUT_MS = 2500;
+export const FIRST_SOUND_TIMEOUT_MS = 5000;
 /** After a live line fails, other live lines are not tried for this long (they would each wait the same 2.5 s). */
 const LIVE_COOLDOWN_MS = 20_000;
 /** How many clips are fetched at once when a lesson opens. */

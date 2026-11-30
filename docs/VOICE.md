@@ -23,7 +23,7 @@ No child's name is ever in a spoken line.
 2. **Live, from `/api/voice`**, for a line with no clip (a hint with a gap past 120, or any unrecorded line). The route tries `VOICE_ORDER` (default `mac,vercel`):
    - **mac**: the Mac voice server (`MAC_VOICE_URL`, default `http://127.0.0.1:3560` when not on Vercel), with the bearer token, server side only. No first byte in 1.2 s counts as down, and is not asked again for 15 s.
    - **vercel**: the Python function `api/voice_py.py` (same spec, same model, same text rules). Only where `VERCEL=1` or `VOICE_VERCEL_URL` is set. Optional: set `VOICE_ORDER=mac` to skip it.
-3. **Captions only.** No first sound within 2.5 s, or a 503, shows the text and advances it at reading speed. No other voice ever plays. After a failure the browser leaves live lines alone for 20 s, so a down voice never makes a child wait twice.
+3. **Captions only.** No first sound within 5 s, or a 503, shows the text and advances it at reading speed. No other voice ever plays. After a failure the browser leaves live lines alone for 20 s, so a down voice never makes a child wait twice.
 
 
 ## What is recorded

@@ -24,7 +24,7 @@ These were kept exactly as the children had them, so the lesson replay gives the
 - **1,142 lines are recorded** with exact word timings for the captions: every lesson step, the briefing, and every wrong-answer hint with a gap from 1 to 120. They play instantly and work offline.
 - **Any other line is made live** by a Kokoro server on the Mac, through `/api/voice`. The first sound comes in about 300 ms.
   - A hosted Python copy of the same voice is the backup.
-  - If neither answers within 2.5 s, the line shows as captions.
+  - If neither answers within 5 s, the line shows as captions.
   - `/api/voice` only speaks lines shaped like the game's own, and is rate limited.
   - Details: [docs/VOICE.md](docs/VOICE.md).
 
