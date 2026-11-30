@@ -1,0 +1,10 @@
+# Used by `vercel deploy` from this folder instead of .gitignore, so the voice model in voice/models/ is uploaded.
+node_modules
+.next
+.data
+.env*
+!.env.example
+.vercel
+__pycache__
+*.pyc
+tsconfig.tsbuildinfo

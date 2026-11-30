@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "bun install --frozen-lockfile",
+  "buildCommand": "bun run build",
+  "functions": {
+    "api/voice_py.py": {
+      "includeFiles": "{voice/**,tools/voice/*.py}",
+      "maxDuration": 60
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": "1",
+  "engine": "kokoro-onnx + misaki",
+  "model": {
+    "file": "model_quantized.onnx",
+    "sha256": "fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478",
+    "bytes": 92361116,
+    "note": "Kokoro-82M v1.0, 8-bit quantised ONNX. Not in git: see docs/VOICE.md for where it lives."
+  },
+  "voiceFile": {
+    "file": "af_blend.bin",
+    "sha256": "2268b79239aab9bcfbf91f3c2ca24ca05ef5ed8455325582803accf3618e946f",
+    "bytes": 522240,
+    "shape": [510, 1, 256],
+    "dtype": "float32",
+    "recipe": "af_heart, af_heart, af_kore averaged (mean of the style packs, the same as the recorded clips)"
+  },
+  "speed": 0.95,
+  "sampleRate": 24000,
+  "lexiconSha256": "40a6cef78f87adc574df574a6f11b58031992792ba7ae0666b65b1f8b7d205ca",
+  "wholeLineMaxWords": 16,
+  "sentenceGapMs": 180,
+  "edgePadMs": 25
+}

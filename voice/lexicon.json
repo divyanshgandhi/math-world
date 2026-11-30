@@ -1,0 +1,4 @@
+{
+  "note": "Word fixes at the phoneme level, for misaki. Key: a lower-case word. Value: misaki phonemes. Empty on purpose. After any edit, tests/voice-live.test.ts prints the new lexiconSha256 for spec.json; put it there and raise `version`, so every cached line is made again.",
+  "words": {}
+}

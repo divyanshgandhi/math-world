@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template for a launchd agent that starts the Mac voice server at login. NOT installed by anything in this repo:
+  scripts/voice-mac-setup.md has the commands that fill in __REPO__ and __HOME__ and load it.
+  The server reads MAC_VOICE_TOKEN from <repo>/.env.local (see scripts/voice-mac.sh), so no secret is in this file.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.mathworld.voice</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__REPO__/scripts/voice-mac.sh</string>
+    <string>start</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__REPO__</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__HOME__/.local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>20</integer>
+  <key>StandardOutPath</key>
+  <string>__HOME__/Library/Logs/mathworld-voice.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/Library/Logs/mathworld-voice.log</string>
+</dict>
+</plist>

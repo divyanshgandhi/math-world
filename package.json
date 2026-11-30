@@ -1,0 +1,40 @@
+{
+  "name": "mathworld-core",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3500",
+    "build": "next build",
+    "start": "next start --port 3500",
+    "start:local": "bun scripts/setup-local.ts && bun scripts/voice-autostart.ts && ALLOW_PGLITE=1 ALLOW_HTTP_LOCAL=1 next start -H 0.0.0.0 -p 3500",
+    "host:local": "bun run build && bun run start:local",
+    "typecheck": "tsc --noEmit",
+    "arch": "bun scripts/check-architecture.ts",
+    "test": "vitest run",
+    "check": "tsc --noEmit && bun scripts/check-architecture.ts && vitest run",
+    "predev": "bun scripts/setup-local.ts && bun scripts/voice-autostart.ts",
+    "setup:local": "bun scripts/setup-local.ts",
+    "voice:bake": "bun scripts/bake-voice.ts",
+    "voice:check": "bun scripts/bake-voice.ts --check",
+    "voice:mac": "scripts/voice-mac.sh start"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.0",
+    "drizzle-orm": "^0.45.4",
+    "lucide-react": "^0.511.0",
+    "next": "16.4.6",
+    "postgres": "^4.1.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tailwindcss": "^4.1.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}
