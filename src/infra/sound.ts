@@ -1,7 +1,7 @@
 "use client";
 
 import { alignWordsPartial, alignWordsToText, voiceKey } from "./voiceText";
-import { canStartPlayback, FrameParser, pcm16ToFloat32 } from "./voiceStream";
+import { canStartPlayback, FrameParser, mp3Window, pcm16ToFloat32, type StreamChunk } from "./voiceStream";
 import { VOICE_SPEC } from "./voiceSpec";
 
 export interface WordTiming {
@@ -418,6 +418,19 @@ class SoundEngine {
         }
         if (!res.ok) throw new Error(`status ${res.status}`);
         const parser = new FrameParser();
+        const addChunk = (chunk: StreamChunk, buffer: AudioBuffer) => {
+          const words = chunk.words.map(([word, startMs, endMs]) => ({ word, startMs, endMs }));
+          live.addChunk({ startMs: chunk.startMs, ms: chunk.ms, buffer }, words, chunk.genMs, chunk.i > 0 ? gapMs : 0);
+        };
+        // Kind 3 chunks decode asynchronously; they are added, and the end is told, strictly in arrival order.
+        let tail: Promise<void> = Promise.resolve();
+        const queue = (step: () => void | Promise<void>) => {
+          tail = tail.then(() => (live.failed ? undefined : step())).catch((e: Error) => {
+            if (live.aborted) return;
+            this.liveCoolUntil = Date.now() + LIVE_COOLDOWN_MS;
+            live.fail(e.message || "decode failed"); // stops the fetch too
+          });
+        };
         const handle = (bytes: Uint8Array) => {
           for (const ev of parser.push(bytes)) {
             if (ev.kind === "start") live.estMs = ev.start.estMs;
@@ -426,9 +439,25 @@ class SoundEngine {
               const sr = VOICE_SPEC.sampleRate;
               const buffer = this.ctx.createBuffer(1, Math.max(1, ev.pcm.length), sr);
               buffer.copyToChannel(pcm16ToFloat32(ev.pcm) as Float32Array<ArrayBuffer>, 0);
-              const words = ev.chunk.words.map(([word, startMs, endMs]) => ({ word, startMs, endMs }));
-              live.addChunk({ startMs: ev.chunk.startMs, ms: ev.chunk.ms, buffer }, words, ev.chunk.genMs, ev.chunk.i > 0 ? gapMs : 0);
-            } else live.finish(ev.end.ms);
+              const chunk = ev.chunk;
+              queue(() => addChunk(chunk, buffer));
+            } else if (ev.kind === "chunkMp3") {
+              const ctx = this.ctx;
+              if (!ctx) throw new Error("no audio");
+              const copy = ev.mp3.slice().buffer as ArrayBuffer; // decodeAudioData detaches what it is given
+              const chunk = ev.chunk;
+              const decoded = ctx.decodeAudioData(copy);
+              decoded.catch(() => {}); // its failure is handled in the queued step
+              queue(async () => {
+                const full = await decoded;
+                const srcRate = VOICE_SPEC.sampleRate;
+                const samples = chunk.samples ?? Math.round((chunk.ms / 1000) * srcRate);
+                const [from, to] = mp3Window(full.length, full.sampleRate, srcRate, samples);
+                const buffer = ctx.createBuffer(1, Math.max(1, to - from), full.sampleRate);
+                buffer.copyToChannel(full.getChannelData(0).subarray(from, to) as Float32Array<ArrayBuffer>, 0);
+                addChunk(chunk, buffer);
+              });
+            } else queue(() => live.finish(ev.end.ms));
           }
         };
         if (res.body) {
@@ -441,6 +470,7 @@ class SoundEngine {
         } else {
           handle(new Uint8Array(await res.arrayBuffer()));
         }
+        await tail;
         if (!live.done) throw new Error("the line stopped before its end");
       } catch (e) {
         if (!live.aborted) {
@@ -480,7 +510,8 @@ class SoundEngine {
     const live = prepared.live;
     if (!live || !live.done || !this.ctx) return;
     const total = live.chunks.reduce((n, c) => n + c.buffer.length, 0);
-    const sr = VOICE_SPEC.sampleRate;
+    const sr = live.chunks[0]?.buffer.sampleRate ?? VOICE_SPEC.sampleRate;
+    if (live.chunks.some((c) => c.buffer.sampleRate !== sr)) return; // mixed rates: keep it as chunks
     const whole = this.ctx.createBuffer(1, Math.max(1, total), sr);
     let at = 0;
     for (const c of live.chunks) {

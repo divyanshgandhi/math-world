@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { classifyError } from "@/core";
 import { normalizeSpokenMath } from "@/infra/spokenMath";
-import { canStartPlayback, FrameParser, MAX_BUFFER_WAIT_MS } from "@/infra/voiceStream";
+import { canStartPlayback, FrameParser, MAX_BUFFER_WAIT_MS, mp3Window } from "@/infra/voiceStream";
 import { VOICE_SPEC } from "@/infra/voiceSpec";
 import { alignWordsPartial, alignWordsToText, AUTO_LESSON_LINE, BRIEFING_LINES, RETRY_LINE } from "@/infra/voiceText";
 import { bakedInventory, hintInventory } from "@/infra/voiceInventory";
@@ -401,7 +401,64 @@ describe("reading the stream in the browser", () => {
     expect(chunk.chunk.words[0][0]).toBe("Too");
   });
 
+  it("reads a kind 3 (MP3) chunk, and still reads kind 2, in one stream, however the bytes are cut up", () => {
+    const mp3 = new Uint8Array([0xff, 0xf3, 0x64, 0xc4, 1, 2, 3, 4, 5, 6, 7]);
+    const chunk = (i: number) => jframe({ type: "chunk", i, text: "x", startMs: 0, ms: 100, samples: 2400, genMs: 5, words: [["x", 0, 100]] });
+    const body = concat(
+      jframe({ type: "start", v: "1", key: "k", sampleRate: 24000, chunks: 2, estMs: 200 }),
+      chunk(0),
+      frame(3, mp3),
+      chunk(1),
+      frame(2, new Uint8Array(4800)),
+      jframe({ type: "end", ms: 200 })
+    );
+    const p = new FrameParser();
+    const events = [];
+    for (let i = 0; i < body.length; i += 5) events.push(...p.push(body.subarray(i, i + 5)));
+    expect(events.map((e) => e.kind)).toEqual(["start", "chunkMp3", "chunk", "end"]);
+    const first = events[1];
+    if (first.kind !== "chunkMp3") throw new Error("not mp3");
+    expect(Array.from(first.mp3)).toEqual(Array.from(mp3));
+    expect(first.chunk.samples).toBe(2400);
+    expect(hasEndFrame(body)).toBe(true);
+    expect(hasEndFrame(body.subarray(0, body.length - 3))).toBe(false);
+  });
+
+  it("reads what voice_core.py writes: a real MP3 chunk, about 8 times smaller than its PCM", () => {
+    const py = path.join(process.env.HOME ?? "", ".local/share/mw-kokoro/.venv-onnx/bin/python");
+    const script = [
+      "import sys,numpy as np,voice_core as vc",
+      "assert vc.mp3_available()",
+      "pcm=(np.sin(np.arange(24000)*0.07)*9000).astype('<i2').tobytes()",
+      "m=vc.encode_mp3(pcm,24000)",
+      "sys.stdout.buffer.write(vc.jframe({'type':'chunk','i':0,'text':'x','startMs':0,'ms':1000,'samples':24000,'genMs':1,'words':[]})+vc.frame(vc.KIND_MP3,m)+vc.jframe({'type':'end','ms':1000}))",
+    ].join("\n");
+    if (!existsSync(py)) return; // no voice venv on this machine: the parser cases above still run
+    const out = execFileSync(py, ["-c", script], { cwd: path.join(ROOT, "tools", "voice") });
+    const events = new FrameParser().push(new Uint8Array(out));
+    expect(events.map((e) => e.kind)).toEqual(["chunkMp3", "end"]);
+    const e = events[0];
+    if (e.kind !== "chunkMp3") throw new Error("not mp3");
+    expect(e.chunk.samples).toBe(24000);
+    expect(e.mp3[0]).toBe(0xff); // an MP3 frame sync
+    expect(e.mp3.length).toBeLessThan(48000 / 7); // 24000 samples of PCM are 48000 bytes
+    expect(hasEndFrame(new Uint8Array(out))).toBe(true);
+  });
+
+  it("picks the audio out of a decoded MP3 whether or not the decoder stripped its delay", () => {
+    // 24 kHz context, as the stream: the file decodes 1105 samples late and padded to a whole frame
+    expect(mp3Window(41825 + 1105 + 600, 24000, 24000, 41825)).toEqual([1105, 1105 + 41825]);
+    // a decoder that honoured a gapless header
+    expect(mp3Window(41825, 24000, 24000, 41825)).toEqual([0, 41825]);
+    // a 48 kHz context: every length doubles
+    expect(mp3Window(2 * (41825 + 1105 + 600), 48000, 24000, 41825)).toEqual([2210, 2210 + 83650]);
+    expect(mp3Window(83650, 48000, 24000, 41825)).toEqual([0, 83650]);
+    // never past the end
+    expect(mp3Window(900, 24000, 24000, 41825)).toEqual([0, 900]);
+  });
+
   it("refuses audio with no header and unknown frames", () => {
+    expect(() => new FrameParser().push(frame(3, new Uint8Array(4)))).toThrow();
     expect(() => new FrameParser().push(frame(2, new Uint8Array(4)))).toThrow();
     expect(() => new FrameParser().push(frame(9, new Uint8Array(4)))).toThrow();
   });

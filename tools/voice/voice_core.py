@@ -5,9 +5,16 @@ text rules (spoken.py), same model (q8 ONNX) and blended voice file, so a line s
 
 Streaming format (what both servers send, what src/infra/sound.ts reads). A body of frames, each
     1 byte kind | 4 bytes little-endian length | payload
-  kind 1 = JSON, kind 2 = PCM (signed 16-bit little-endian, mono, spec.sampleRate).
+  kind 1 = JSON, kind 2 = PCM (signed 16-bit little-endian, mono, spec.sampleRate),
+  kind 3 = one chunk of audio as a complete, self-decodable MP3 file (mono, spec.sampleRate, 48 kbps CBR, about
+           10 times smaller than PCM). The client decodes it with AudioContext.decodeAudioData. The MP3 has no
+           gapless (Xing/LAME) header, so a browser may leave the encoder and decoder delay (MP3_DELAY_SAMPLES) at
+           the front: the chunk JSON carries "samples" (the exact PCM length) and the client trims to it.
+  A chunk's audio frame is kind 3 when the server has the encoder (lameenc), else kind 2; a reader must take both.
+  MW_VOICE_CODEC=pcm forces kind 2.
   JSON frames: {"type":"start", key, sampleRate, chunks, estMs}
-               {"type":"chunk", i, text, startMs, ms, genMs, words:[[word, startMs, endMs], ...]}  then one PCM frame
+               {"type":"chunk", i, text, startMs, ms, samples, genMs, words:[[word, startMs, endMs], ...]}
+                   then one audio frame (kind 3, or kind 2)
                {"type":"end", ms}
   Times are in the line's own timeline, so the caption can follow them. Word times are estimated inside a chunk
   from the phoneme count of each word (the q8 model gives no per-phoneme durations).
@@ -32,7 +39,9 @@ import numpy as np
 
 from spoken import REPO, cache_key, load_lexicon, load_spec, normalize_spoken_math
 
-KIND_JSON, KIND_PCM = 1, 2
+KIND_JSON, KIND_PCM, KIND_MP3 = 1, 2, 3
+MP3_KBPS = 48
+MP3_DELAY_SAMPLES = 1105  # LAME encoder delay (576) + decoder delay (529): where the signal starts in a decoded file
 MAX_CHARS = 300
 PHONEME_MS = 56  # median ms of speech per phoneme over 20 recorded lines (only the up-front estimate uses it)
 _PAUSE_WEIGHT = {",": 2, ";": 2, ":": 2, ".": 3, "!": 3, "?": 3}
@@ -78,6 +87,27 @@ def trim_pcm(audio: np.ndarray, pad_samples: int, floor: float = 0.01) -> np.nda
 
 def to_pcm16(audio: np.ndarray) -> bytes:
     return (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
+
+
+try:
+    import lameenc
+except ImportError:  # no encoder here: chunks go out as PCM (kind 2), which every client still reads
+    lameenc = None
+
+
+def mp3_available() -> bool:
+    return lameenc is not None and os.environ.get("MW_VOICE_CODEC", "mp3") != "pcm"
+
+
+def encode_mp3(pcm: bytes, sample_rate: int) -> bytes:
+    """One chunk of s16le mono PCM to a complete MP3 file (48 kbps CBR). A new encoder each time: no shared state."""
+    enc = lameenc.Encoder()
+    enc.set_bit_rate(MP3_KBPS)
+    enc.set_in_sample_rate(sample_rate)
+    enc.set_out_sample_rate(sample_rate)
+    enc.set_channels(1)
+    enc.set_quality(7)  # 2 is best, 7 is fastest; at 48 kbps speech the difference is inaudible and the time halves
+    return bytes(enc.encode(pcm)) + bytes(enc.flush())
 
 
 class Gate:
@@ -218,7 +248,8 @@ class Voice:
                 end = cursor + speech_ms * w / total_w
                 timed.append([word, round(cursor), round(end)])
                 cursor = end
-            yield {"type": "chunk", "i": i, "text": sentence, "startMs": at_ms, "ms": ms, "genMs": gen_ms,
+            yield {"type": "chunk", "i": i, "text": sentence, "startMs": at_ms, "ms": ms, "samples": len(pcm) // 2,
+                   "genMs": gen_ms,
                    "words": [[w, at_ms + s, at_ms + e] for w, s, e in timed]}, pcm
             at_ms += ms
 
@@ -235,9 +266,10 @@ class Voice:
             yield jframe({"type": "start", "v": self.version, "key": key, "sampleRate": self.sr, "chunks": n,
                           "estMs": est})
             total = 0
+            use_mp3 = mp3_available()
             for meta, pcm in itertools.chain([head], gen):  # one at a time: the rest is made while this is sent
                 yield jframe(meta)
-                yield frame(KIND_PCM, pcm)
+                yield frame(KIND_MP3, encode_mp3(pcm, self.sr)) if use_mp3 else frame(KIND_PCM, pcm)
                 total = meta["startMs"] + meta["ms"]
             yield jframe({"type": "end", "ms": total})
 

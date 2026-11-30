@@ -19,6 +19,8 @@ export interface StreamChunk {
   text: string;
   startMs: number;
   ms: number;
+  /** Exact length of the chunk's PCM in samples at the stream's sample rate (kind 3 chunks are trimmed to it). */
+  samples?: number;
   genMs: number;
   /** [word, startMs, endMs] in the line's own timeline */
   words: [string, number, number][];
@@ -32,6 +34,8 @@ export interface StreamEnd {
 export type StreamEvent =
   | { kind: "start"; start: StreamStart }
   | { kind: "chunk"; chunk: StreamChunk; pcm: Int16Array }
+  /** Kind 3: the chunk's audio as a complete MP3 file; the caller decodes it (AudioContext.decodeAudioData). */
+  | { kind: "chunkMp3"; chunk: StreamChunk; mp3: Uint8Array }
   | { kind: "end"; end: StreamEnd };
 
 /** Feed it bytes as they arrive; it returns the events completed so far. Throws on a malformed stream. */
@@ -67,12 +71,34 @@ export class FrameParser {
         const pcm = new Int16Array(payload.buffer.slice(payload.byteOffset, payload.byteOffset + even));
         events.push({ kind: "chunk", chunk: this.pending, pcm });
         this.pending = null;
+      } else if (kind === 3) {
+        if (!this.pending) throw new Error("voice audio frame with no chunk header");
+        events.push({ kind: "chunkMp3", chunk: this.pending, mp3: payload });
+        this.pending = null;
       } else {
         throw new Error("unknown voice frame");
       }
     }
     return events;
   }
+}
+
+/** Where the signal starts in a decoded MP3 that has no gapless header (LAME encoder delay 576 + decoder delay 529). */
+export const MP3_DELAY_SAMPLES = 1105;
+
+/**
+ * Which part of a decoded kind 3 chunk is the audio: [from, to) in the decoded buffer's own samples.
+ * `samples` is the chunk's exact PCM length at `srcRate`; `decodedRate` is the rate decodeAudioData gave back (the
+ * context's, which may differ from the stream's). The MP3 has no gapless header, so a decoder either leaves the
+ * delay in front and padding behind (the decoded file is at least 576 samples longer than the chunk) or has
+ * stripped it already (the lengths agree): both are handled, so every browser plays the same audio.
+ */
+export function mp3Window(decodedLength: number, decodedRate: number, srcRate: number, samples: number): [number, number] {
+  const scale = decodedRate / srcRate;
+  const keep = Math.max(1, Math.round(samples * scale));
+  const stripped = decodedLength - keep < 288 * scale;
+  const from = stripped ? 0 : Math.min(Math.round(MP3_DELAY_SAMPLES * scale), Math.max(0, decodedLength - 1));
+  return [from, Math.min(decodedLength, from + keep)];
 }
 
 export function pcm16ToFloat32(pcm: Int16Array): Float32Array {
