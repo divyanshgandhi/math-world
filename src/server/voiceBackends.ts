@@ -49,6 +49,8 @@ export function backendConfig(origin: string, env: Record<string, string | undef
     macUrl: env.MAC_VOICE_URL?.replace(/\/+$/, "") || (onVercel ? null : LOCAL_MAC_URL),
     token: env.MAC_VOICE_TOKEN ?? "",
     vercelUrl: env.VOICE_VERCEL_URL?.replace(/\/+$/, "") || (onVercel ? `${origin}/api/voice_py` : null),
+    // A hosted site far from the Mac needs longer for the first byte (MAC_FIRST_BYTE_MS, e.g. 2000).
+    macFirstByteMs: Number(env.MAC_FIRST_BYTE_MS) > 0 ? Number(env.MAC_FIRST_BYTE_MS) : undefined,
   };
 }
 
