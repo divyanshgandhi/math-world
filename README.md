@@ -7,6 +7,8 @@
 
 A space game that teaches times tables to children aged 6 to 12. An alien fleet flies in as rows of ships. The child types how many ships there are and fires exactly that charge. One shot per ship: too few and ships are left, too many and the extra shots fly past. The game levels itself from times 0 and times 1 up to 3-digit fleets, and every line a child needs is spoken aloud.
 
+**Play it:** https://math-world-zeta.vercel.app
+
 A wrong answer is never a dead end. The first miss gets a spoken hint that says exactly how far off the shot was ("Too small! You need 6 more."). The second offers four choices. The third opens **Show me how**, a short spoken lesson that walks a named trick over the very fleet on screen and lets the child type each step.
 
 <table>
